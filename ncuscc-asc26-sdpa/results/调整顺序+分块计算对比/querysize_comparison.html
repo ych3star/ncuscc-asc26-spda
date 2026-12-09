@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDPA Query Block Size 消融对比（16 / 32 / 64 / 128 / 256）</title>
+<style>
+  :root {
+    --bg: #f6f8fb; --card: #ffffff; --border: #e2e8f0;
+    --text: #0f172a; --muted: #64748b;
+    --base: #64748b; --q16: #ef4444; --q32: #8b5cf6; --q64: #059669; --q128: #2563eb; --q256: #d97706;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.5;
+  }
+  .container { max-width: 1280px; margin: 0 auto; }
+  .topbar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 12px; margin-bottom: 18px;
+  }
+  h1 { margin: 0; font-size: 22px; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+  .actions { display: flex; gap: 10px; }
+  .btn {
+    padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--card); color: var(--text); cursor: pointer; font-size: 13px; font-weight: 500;
+  }
+  .btn.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    gap: 12px; margin-bottom: 18px;
+  }
+  .kpi {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px; box-shadow: 0 1px 2px rgba(15,23,42,.04);
+  }
+  .kpi .label { font-size: 12px; color: var(--muted); }
+  .kpi .val { font-size: 23px; font-weight: 700; margin-top: 4px; }
+  .kpi .hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px; margin-bottom: 18px; box-shadow: 0 1px 2px rgba(15,23,42,.04);
+  }
+  .card-hd {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 12px; margin-bottom: 14px;
+  }
+  .card h2 { margin: 0; font-size: 16.5px; }
+  .legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); flex-wrap: wrap; }
+  .dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 5px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: transparent; padding: 5px 12px; font-size: 12px; cursor: pointer; color: var(--muted); }
+  .seg button.active { background: #2563eb; color: #fff; font-weight: 600; }
+  .chart-wrap { width: 100%; overflow-x: auto; }
+  svg { display: block; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { background: #f8fafc; font-weight: 600; color: #334155; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .best { font-weight: 700; color: #059669; }
+  .slow { color: #dc2626; }
+  .tooltip {
+    position: fixed; pointer-events: none; background: rgba(15,23,42,.94); color: #fff;
+    padding: 8px 11px; border-radius: 8px; font-size: 12px; line-height: 1.45;
+    box-shadow: 0 8px 20px rgba(0,0,0,.25); opacity: 0; transition: opacity .12s; z-index: 999;
+  }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .actions, .seg { display: none !important; }
+    .card { box-shadow: none; break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <div>
+      <h1>Query Block Size 消融对比（querysize = 16 / 32 / 64 / 128 / 256）</h1>
+      <div class="sub">Intel Core i7-14650HX · 单线程 (OMP/OPENBLAS/MKL=1) · 6 组同进程轮转交替测量（预热 2 次 / 正式 6 次中位数）</div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="btn-csv">导出 CSV</button>
+      <button class="btn primary" onclick="window.print()">打印 / 导出 PDF</button>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="label">Q16 几何平均</div>
+      <div class="val" style="color:var(--q16)">1.256x</div>
+      <div class="hint">范围 0.74x ~ 1.97x（块过小，循环开销大）</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Q32 几何平均</div>
+      <div class="val" style="color:var(--q32)">1.364x</div>
+      <div class="hint">范围 0.90x ~ 1.99x（较 Q16 明显回升）</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Q64 几何平均（最优）</div>
+      <div class="val" style="color:var(--q64)">1.442x</div>
+      <div class="hint">范围 0.98x ~ 1.95x（L2 Cache 甜点）</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Q128 几何平均</div>
+      <div class="val" style="color:var(--q128)">1.419x</div>
+      <div class="hint">范围 0.96x ~ 2.08x（大序列稳健）</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Q256 几何平均</div>
+      <div class="val" style="color:var(--q256)">1.424x</div>
+      <div class="hint">范围 0.94x ~ 2.00x（多头大序列更省循环）</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <h2>1. 整体几何平均加速比随 querysize 变化趋势（16 → 32 → 64 → 128 → 256）</h2>
+    </div>
+    <div class="chart-wrap" id="chart-trend"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <h2>2. 各用例加速比对比（Baseline 中位耗时 / 分块中位耗时）</h2>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--q16)"></i>Q16</span>
+        <span><i class="dot" style="background:var(--q32)"></i>Q32</span>
+        <span><i class="dot" style="background:var(--q64)"></i>Q64</span>
+        <span><i class="dot" style="background:var(--q128)"></i>Q128</span>
+        <span><i class="dot" style="background:var(--q256)"></i>Q256</span>
+        <span>虚线 = 1.0x Baseline</span>
+      </div>
+    </div>
+    <div class="chart-wrap" id="chart-speedup"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd">
+      <h2>3. 中位耗时对比（ms）</h2>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <div class="legend">
+          <span><i class="dot" style="background:var(--base)"></i>Base</span>
+          <span><i class="dot" style="background:var(--q16)"></i>Q16</span>
+          <span><i class="dot" style="background:var(--q32)"></i>Q32</span>
+          <span><i class="dot" style="background:var(--q64)"></i>Q64</span>
+          <span><i class="dot" style="background:var(--q128)"></i>Q128</span>
+          <span><i class="dot" style="background:var(--q256)"></i>Q256</span>
+        </div>
+        <div class="seg" id="scale-seg">
+          <button data-scale="log" class="active">对数坐标 (Log)</button>
+          <button data-scale="linear">线性坐标 (Linear)</button>
+        </div>
+      </div>
+    </div>
+    <div class="chart-wrap" id="chart-latency"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-hd"><h2>4. 完整对比数据表（绿色加粗为该用例最快，红色表示慢于 Baseline）</h2></div>
+    <div style="overflow-x:auto">
+      <table id="tbl"></table>
+    </div>
+  </div>
+</div>
+<div class="tooltip" id="tip"></div>
+
+<script>
+const SUMMARY = [
+  { label: 'Q16', size: 16, gm: 1.256, min: 0.74, max: 1.97, col: '#ef4444' },
+  { label: 'Q32', size: 32, gm: 1.364, min: 0.90, max: 1.99, col: '#8b5cf6' },
+  { label: 'Q64', size: 64, gm: 1.442, min: 0.98, max: 1.95, col: '#059669' },
+  { label: 'Q128', size: 128, gm: 1.419, min: 0.96, max: 2.08, col: '#2563eb' },
+  { label: 'Q256', size: 256, gm: 1.424, min: 0.94, max: 2.00, col: '#d97706' },
+];
+
+const ROWS = [
+  {"name":"causal_64","shape":"1,4,64,64,64,64","base":0.364,"q16":0.3074,"q32":0.2416,"q64":0.256,"q128":0.3802,"q256":0.3863},
+  {"name":"causal_256","shape":"1,4,256,256,64,64","base":5.2017,"q16":3.326,"q32":3.0089,"q64":2.8826,"q128":3.3941,"q256":3.2483},
+  {"name":"causal_512","shape":"1,4,512,512,64,64","base":19.893,"q16":12.2318,"q32":9.9927,"q64":11.4649,"q128":11.1263,"q256":11.2828},
+  {"name":"causal_1024","shape":"1,4,1024,1024,64,64","base":91.089,"q16":46.2407,"q32":49.4126,"q64":46.5943,"q128":43.7078,"q256":45.5243},
+  {"name":"unmasked_256","shape":"1,4,256,256,64,64","base":9.5935,"q16":8.4019,"q32":7.6257,"q64":7.5115,"q128":6.9355,"q256":7.5868},
+  {"name":"rectangular_bool","shape":"1,4,128,256,32,64","base":5.1706,"q16":4.8083,"q32":5.1602,"q64":4.198,"q128":4.8405,"q256":4.527},
+  {"name":"short_dv_gt_lk","shape":"1,1,16,16,32,64","base":0.0874,"q16":0.0894,"q32":0.0885,"q64":0.0888,"q128":0.0862,"q256":0.0862},
+  {"name":"short_dv_eq_lk","shape":"1,1,32,32,64,32","base":0.1316,"q16":0.177,"q32":0.1258,"q64":0.126,"q128":0.1294,"q256":0.1256},
+  {"name":"batch2_head1_dv32","shape":"2,1,256,256,32,32","base":3.466,"q16":3.2327,"q32":3.3161,"q64":2.4016,"q128":2.3864,"q256":2.2997},
+  {"name":"batch2_head4_dv32","shape":"2,4,128,256,64,32","base":8.8028,"q16":7.0707,"q32":6.2817,"q64":8.1179,"q128":6.5768,"q256":6.1857},
+  {"name":"rectangular_add32","shape":"1,1,256,128,64,32","base":1.2893,"q16":1.7128,"q32":1.2363,"q64":1.0955,"q128":0.931,"q256":0.9059},
+  {"name":"rectangular_causal_reverse","shape":"1,4,256,128,32,64","base":4.7161,"q16":3.9294,"q32":3.708,"q64":3.2557,"q128":3.4314,"q256":3.362},
+  {"name":"broadcast_bool_batch2","shape":"2,4,64,128,32,64","base":2.3787,"q16":2.3061,"q32":2.2594,"q64":2.2388,"q128":2.2679,"q256":2.2184},
+  {"name":"noncontiguous_medium","shape":"1,4,128,256,64,32","base":3.8015,"q16":4.3964,"q32":4.2455,"q64":3.3469,"q128":2.8006,"q256":3.2075},
+  {"name":"batch2_head1_512_dv32","shape":"2,1,512,512,32,32","base":17.0803,"q16":10.5891,"q32":10.1746,"q64":9.0398,"q128":9.6494,"q256":9.5186},
+  {"name":"batch2_head4_512_dv32","shape":"2,4,512,512,64,32","base":75.5974,"q16":47.4053,"q32":50.4517,"q64":46.8606,"q128":49.2915,"q256":46.4269},
+  {"name":"head1_1024_dv32","shape":"1,1,1024,1024,32,32","base":33.0031,"q16":23.0773,"q32":20.523,"q64":17.9017,"q128":19.4762,"q256":19.4454},
+  {"name":"rectangular_add64_long","shape":"2,1,256,1024,64,32","base":27.7332,"q16":16.4196,"q32":16.0649,"q64":16.0825,"q128":15.4937,"q256":15.4788},
+  {"name":"rectangular_causal_long_queries","shape":"1,4,1024,256,32,64","base":44.1889,"q16":29.0914,"q32":24.1934,"q64":23.0887,"q128":25.7996,"q256":25.5733},
+  {"name":"causal_additive_masked_rows","shape":"2,4,256,512,32,64","base":68.0236,"q16":38.1619,"q32":40.0179,"q64":37.9068,"q128":38.5216,"q256":39.6304}
+];
+
+const tip = document.getElementById('tip');
+function showTip(ev, html) {
+  tip.innerHTML = html; tip.style.opacity = '1';
+  tip.style.left = Math.min(window.innerWidth - 290, ev.clientX + 14) + 'px';
+  tip.style.top = Math.min(window.innerHeight - 150, ev.clientY + 14) + 'px';
+}
+function hideTip() { tip.style.opacity = '0'; }
+function el(tag, attrs, text) {
+  const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+// 1. Trend line (Geomean + min/max range)
+(function() {
+  const wrap = document.getElementById('chart-trend');
+  const W = 1140, H = 230, padL = 70, padR = 50, padT = 24, padB = 40;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const minY = 0.6, maxY = 2.2;
+  const xPos = i => padL + (i / (SUMMARY.length - 1)) * plotW;
+  const yPos = v => padT + plotH * (1 - (v - minY) / (maxY - minY));
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%' });
+
+  [0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0].forEach(v => {
+    const y = yPos(v);
+    svg.appendChild(el('line', {
+      x1: padL, y1: y, x2: W - padR, y2: y,
+      stroke: v === 1.0 ? '#0f172a' : '#e2e8f0',
+      'stroke-width': v === 1.0 ? 1.4 : 1,
+      'stroke-dasharray': v === 1.0 ? '5,3' : ''
+    }));
+    svg.appendChild(el('text', { x: padL - 10, y: y + 4, 'text-anchor': 'end', fill: '#64748b', 'font-size': 11 }, v.toFixed(1) + 'x'));
+  });
+
+  // Min-max band
+  const polyPts = SUMMARY.map((s, i) => `${xPos(i)},${yPos(s.max)}`)
+    .concat(SUMMARY.slice().reverse().map((s, ri) => `${xPos(SUMMARY.length - 1 - ri)},${yPos(s.min)}`)).join(' ');
+  svg.appendChild(el('polygon', { points: polyPts, fill: '#2563eb', opacity: 0.08 }));
+
+  // Geomean polyline
+  const linePts = SUMMARY.map((s, i) => `${xPos(i)},${yPos(s.gm)}`).join(' ');
+  svg.appendChild(el('polyline', { fill: 'none', stroke: '#0f172a', 'stroke-width': 2.4, points: linePts }));
+
+  SUMMARY.forEach((s, i) => {
+    const cx = xPos(i), cy = yPos(s.gm);
+    svg.appendChild(el('line', { x1: cx, y1: yPos(s.max), x2: cx, y2: yPos(s.min), stroke: s.col, 'stroke-width': 1.5, 'stroke-dasharray': '3,2' }));
+    const dot = el('circle', { cx, cy, r: 6.5, fill: s.col, stroke: '#fff', 'stroke-width': 2, style: 'cursor:pointer' });
+    dot.onmousemove = ev => showTip(ev, `<b>querysize = ${s.size}</b><br>几何平均: <b>${s.gm.toFixed(3)}x</b><br>最低用例: ${s.min.toFixed(2)}x<br>最高用例: ${s.max.toFixed(2)}x`);
+    dot.onmouseleave = hideTip;
+    svg.appendChild(dot);
+    svg.appendChild(el('text', { x: cx, y: cy - 12, 'text-anchor': 'middle', fill: s.col, 'font-size': 12.5, 'font-weight': 700 }, s.gm.toFixed(3) + 'x'));
+    svg.appendChild(el('text', { x: cx, y: H - 12, 'text-anchor': 'middle', fill: '#334155', 'font-size': 12, 'font-weight': 600 }, `querysize = ${s.size}`));
+  });
+  wrap.appendChild(svg);
+})();
+
+// 2. Grouped speedup chart (5 bars per case)
+(function() {
+  const wrap = document.getElementById('chart-speedup');
+  const W = 1180, H = 380, padL = 54, padR = 20, padT = 18, padB = 108;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const maxS = 2.3;
+  const yPos = v => padT + plotH * (1 - v / maxS);
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%' });
+
+  [0, 0.5, 1.0, 1.5, 2.0].forEach(v => {
+    const y = yPos(v);
+    svg.appendChild(el('line', {
+      x1: padL, y1: y, x2: W - padR, y2: y,
+      stroke: v === 1.0 ? '#0f172a' : '#e2e8f0',
+      'stroke-width': v === 1.0 ? 1.4 : 1,
+      'stroke-dasharray': v === 1.0 ? '5,3' : ''
+    }));
+    svg.appendChild(el('text', { x: padL - 8, y: y + 4, 'text-anchor': 'end', fill: '#64748b', 'font-size': 11 }, v.toFixed(1) + 'x'));
+  });
+
+  const grpW = plotW / ROWS.length;
+  const bw = Math.min(8.5, grpW * 0.16);
+  const series = [
+    { key: 'q16', col: '#ef4444', off: -2, label: 'Q16' },
+    { key: 'q32', col: '#8b5cf6', off: -1, label: 'Q32' },
+    { key: 'q64', col: '#059669', off: 0, label: 'Q64' },
+    { key: 'q128', col: '#2563eb', off: 1, label: 'Q128' },
+    { key: 'q256', col: '#d97706', off: 2, label: 'Q256' },
+  ];
+  ROWS.forEach((r, i) => {
+    const cx = padL + (i + 0.5) * grpW;
+    series.forEach(s => {
+      const sp = r.base / r[s.key];
+      const y = yPos(sp);
+      const rect = el('rect', {
+        x: cx + s.off * (bw + 1) - bw / 2, y, width: bw, height: Math.max(2, padT + plotH - y),
+        rx: 1.5, fill: s.col, opacity: 0.9, style: 'cursor:pointer'
+      });
+      rect.onmousemove = ev => showTip(ev, `<b>${r.name} · ${s.label}</b><br>形状: [${r.shape}]<br>Baseline: ${r.base.toFixed(3)} ms<br>${s.label}: ${r[s.key].toFixed(3)} ms<br>加速比: <b>${sp.toFixed(2)}x</b>`);
+      rect.onmouseleave = hideTip;
+      svg.appendChild(rect);
+    });
+    svg.appendChild(el('text', {
+      x: cx, y: padT + plotH + 12, 'text-anchor': 'end', fill: '#475569', 'font-size': 10.5,
+      transform: `rotate(-38 ${cx} ${padT + plotH + 12})`
+    }, r.name));
+  });
+  wrap.appendChild(svg);
+})();
+
+// 3. Latency chart
+function drawLatency(mode) {
+  const wrap = document.getElementById('chart-latency');
+  wrap.innerHTML = '';
+  const W = 1180, H = 380, padL = 54, padR = 20, padT = 18, padB = 108;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const minPos = 0.04, maxV = 100;
+  const yPos = v => mode === 'log'
+    ? padT + plotH * (1 - (Math.log10(Math.max(v, minPos)) - Math.log10(minPos)) / (Math.log10(maxV) - Math.log10(minPos)))
+    : padT + plotH * (1 - v / maxV);
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%' });
+
+  const ticks = mode === 'log' ? [0.05, 0.1, 1, 10, 50, 100] : [0, 20, 40, 60, 80, 100];
+  ticks.forEach(v => {
+    const y = yPos(v);
+    svg.appendChild(el('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: '#e2e8f0' }));
+    svg.appendChild(el('text', { x: padL - 8, y: y + 4, 'text-anchor': 'end', fill: '#64748b', 'font-size': 11 }, v < 1 ? v.toString() : v.toFixed(0)));
+  });
+
+  const grpW = plotW / ROWS.length;
+  const bw = Math.min(7.5, grpW * 0.135);
+  const series = [
+    { key: 'base', col: '#64748b', off: -2.5, label: 'Baseline' },
+    { key: 'q16', col: '#ef4444', off: -1.5, label: 'Q16' },
+    { key: 'q32', col: '#8b5cf6', off: -0.5, label: 'Q32' },
+    { key: 'q64', col: '#059669', off: 0.5, label: 'Q64' },
+    { key: 'q128', col: '#2563eb', off: 1.5, label: 'Q128' },
+    { key: 'q256', col: '#d97706', off: 2.5, label: 'Q256' },
+  ];
+  ROWS.forEach((r, i) => {
+    const cx = padL + (i + 0.5) * grpW;
+    series.forEach(s => {
+      const y = yPos(r[s.key]);
+      const rect = el('rect', {
+        x: cx + s.off * (bw + 0.8) - bw / 2, y, width: bw, height: Math.max(2, padT + plotH - y),
+        rx: 1.5, fill: s.col, opacity: 0.9, style: 'cursor:pointer'
+      });
+      rect.onmousemove = ev => showTip(ev, `<b>${r.name} · ${s.label}</b><br>中位耗时: <b>${r[s.key].toFixed(3)} ms</b>`);
+      rect.onmouseleave = hideTip;
+      svg.appendChild(rect);
+    });
+    svg.appendChild(el('text', {
+      x: cx, y: padT + plotH + 12, 'text-anchor': 'end', fill: '#475569', 'font-size': 10.5,
+      transform: `rotate(-38 ${cx} ${padT + plotH + 12})`
+    }, r.name));
+  });
+  wrap.appendChild(svg);
+}
+drawLatency('log');
+document.querySelectorAll('#scale-seg button').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('#scale-seg button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    drawLatency(b.dataset.scale);
+  };
+});
+
+// 4. Table
+document.getElementById('tbl').innerHTML = `
+  <thead><tr>
+    <th>#</th><th>用例</th><th>Shape</th>
+    <th class="num">Base</th>
+    <th class="num">Q16</th><th class="num">Q32</th><th class="num">Q64</th><th class="num">Q128</th><th class="num">Q256</th>
+    <th class="num">16/B</th><th class="num">32/B</th><th class="num">64/B</th><th class="num">128/B</th><th class="num">256/B</th>
+  </tr></thead>
+  <tbody>${ROWS.map((r, i) => {
+    const best = Math.min(r.q16, r.q32, r.q64, r.q128, r.q256);
+    const cls = v => v === best ? 'best' : (v > r.base ? 'slow' : '');
+    const sp = k => (r.base / r[k]).toFixed(2) + 'x';
+    return `<tr>
+      <td>${String(i + 1).padStart(2, '0')}</td>
+      <td><b>${r.name}</b></td>
+      <td><code>${r.shape}</code></td>
+      <td class="num">${r.base.toFixed(3)}</td>
+      <td class="num ${cls(r.q16)}">${r.q16.toFixed(3)}</td>
+      <td class="num ${cls(r.q32)}">${r.q32.toFixed(3)}</td>
+      <td class="num ${cls(r.q64)}">${r.q64.toFixed(3)}</td>
+      <td class="num ${cls(r.q128)}">${r.q128.toFixed(3)}</td>
+      <td class="num ${cls(r.q256)}">${r.q256.toFixed(3)}</td>
+      <td class="num ${cls(r.q16)}">${sp('q16')}</td>
+      <td class="num ${cls(r.q32)}">${sp('q32')}</td>
+      <td class="num ${cls(r.q64)}">${sp('q64')}</td>
+      <td class="num ${cls(r.q128)}">${sp('q128')}</td>
+      <td class="num ${cls(r.q256)}">${sp('q256')}</td>
+    </tr>`;
+  }).join('')}</tbody>
+`;
+
+// CSV export
+document.getElementById('btn-csv').onclick = () => {
+  const lines = ['case,shape,baseline_ms,q16_ms,q32_ms,q64_ms,q128_ms,q256_ms,q16_sp,q32_sp,q64_sp,q128_sp,q256_sp'];
+  ROWS.forEach(r => lines.push([
+    r.name, '"' + r.shape + '"', r.base, r.q16, r.q32, r.q64, r.q128, r.q256,
+    (r.base/r.q16).toFixed(4), (r.base/r.q32).toFixed(4), (r.base/r.q64).toFixed(4),
+    (r.base/r.q128).toFixed(4), (r.base/r.q256).toFixed(4)
+  ].join(',')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+  a.download = 'querysize_16_32_64_128_256_comparison.csv';
+  a.click();
+};
+</script>
+</body>
+</html>

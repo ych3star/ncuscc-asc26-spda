@@ -1,0 +1,398 @@
+{
+  "conclusion": "纯 NumPy 在线分块对长序列有收益；短序列更慢。四线程下，非分块的延后归一化对照多数用例更快。",
+  "cpu": "Intel Core i7-14650HX",
+  "numpy": "2.5.3",
+  "selected_function": "sdpa_128",
+  "query_block": 128,
+  "key_block": 128,
+  "warmup": 5,
+  "repeat": 20,
+  "notes": [
+    "每份 serial 报告均为严格串行启动、同进程成对测量，交替顺序，所有输出均校验。",
+    "收益同时包含分块、减少临时数组、延后归一化；不能归因于单独融合 max/sum。",
+    "线程设置为 1 或 4；电源模式与供电来源未声明。",
+    "此前出现进程重叠的四份记录已标记 measurement_excluded_reason，不纳入本汇总。"
+  ],
+  "runs": [
+    {
+      "report": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\results\\online_serial_t1_r1.json",
+      "threads": 1,
+      "baseline": {
+        "path": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\baseline.py",
+        "function": "sdpa",
+        "sha256": "0c92050bb727934624ac4b266de5fab3f4bf6a1e8dd33fb829a6dd9b3364b5a1"
+      },
+      "target": {
+        "path": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\online_numpy_experiment.py",
+        "function": "sdpa_128",
+        "sha256": "a785e54181c69299c28ec3736110ea6bb8d6fbb6968bb26d47688204ee970e19",
+        "original_path_at_run": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\online_numpy_experiment.py"
+      },
+      "cases": [
+        {
+          "case": "causal_64",
+          "baseline_ms": 0.38434999999999997,
+          "online_ms": 0.4328,
+          "speedup": 0.8880545286506468
+        },
+        {
+          "case": "causal_256",
+          "baseline_ms": 5.16235,
+          "online_ms": 3.3676,
+          "speedup": 1.532946311913529
+        },
+        {
+          "case": "causal_512",
+          "baseline_ms": 19.72155,
+          "online_ms": 10.70125,
+          "speedup": 1.842920219600514
+        },
+        {
+          "case": "causal_1024",
+          "baseline_ms": 78.2108,
+          "online_ms": 38.32405,
+          "speedup": 2.0407759618307564
+        },
+        {
+          "case": "unmasked_256",
+          "baseline_ms": 4.8867,
+          "online_ms": 3.5402,
+          "speedup": 1.3803457431783517
+        },
+        {
+          "case": "rectangular_bool",
+          "baseline_ms": 2.79835,
+          "online_ms": 2.5045,
+          "speedup": 1.1173288081453383
+        }
+      ]
+    },
+    {
+      "report": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\results\\online_serial_t1_r2.json",
+      "threads": 1,
+      "baseline": {
+        "path": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\baseline.py",
+        "function": "sdpa",
+        "sha256": "0c92050bb727934624ac4b266de5fab3f4bf6a1e8dd33fb829a6dd9b3364b5a1"
+      },
+      "target": {
+        "path": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\online_numpy_experiment.py",
+        "function": "sdpa_128",
+        "sha256": "a785e54181c69299c28ec3736110ea6bb8d6fbb6968bb26d47688204ee970e19",
+        "original_path_at_run": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\online_numpy_experiment.py"
+      },
+      "cases": [
+        {
+          "case": "causal_64",
+          "baseline_ms": 0.33535000000000004,
+          "online_ms": 0.37595,
+          "speedup": 0.8920069158132731
+        },
+        {
+          "case": "causal_256",
+          "baseline_ms": 5.1413,
+          "online_ms": 3.34925,
+          "speedup": 1.5350600880794207
+        },
+        {
+          "case": "causal_512",
+          "baseline_ms": 19.6541,
+          "online_ms": 10.83985,
+          "speedup": 1.8131339455804276
+        },
+        {
+          "case": "causal_1024",
+          "baseline_ms": 78.88640000000001,
+          "online_ms": 38.4104,
+          "speedup": 2.0537771020348656
+        },
+        {
+          "case": "unmasked_256",
+          "baseline_ms": 4.6593,
+          "online_ms": 3.34045,
+          "speedup": 1.394812076217276
+        },
+        {
+          "case": "rectangular_bool",
+          "baseline_ms": 2.91215,
+          "online_ms": 2.49975,
+          "speedup": 1.164976497649765
+        }
+      ]
+    },
+    {
+      "report": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\results\\online_serial_t4_r1.json",
+      "threads": 4,
+      "baseline": {
+        "path": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\baseline.py",
+        "function": "sdpa",
+        "sha256": "0c92050bb727934624ac4b266de5fab3f4bf6a1e8dd33fb829a6dd9b3364b5a1"
+      },
+      "target": {
+        "path": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\online_numpy_experiment.py",
+        "function": "sdpa_128",
+        "sha256": "a785e54181c69299c28ec3736110ea6bb8d6fbb6968bb26d47688204ee970e19",
+        "original_path_at_run": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\online_numpy_experiment.py"
+      },
+      "cases": [
+        {
+          "case": "causal_64",
+          "baseline_ms": 0.3464,
+          "online_ms": 0.4031,
+          "speedup": 0.859340114115604
+        },
+        {
+          "case": "causal_256",
+          "baseline_ms": 4.65885,
+          "online_ms": 3.40915,
+          "speedup": 1.3665723127465792
+        },
+        {
+          "case": "causal_512",
+          "baseline_ms": 16.569499999999998,
+          "online_ms": 11.58635,
+          "speedup": 1.4300879914727243
+        },
+        {
+          "case": "causal_1024",
+          "baseline_ms": 64.53375,
+          "online_ms": 42.15025,
+          "speedup": 1.5310407411581188
+        },
+        {
+          "case": "unmasked_256",
+          "baseline_ms": 4.203250000000001,
+          "online_ms": 3.4056499999999996,
+          "speedup": 1.2341990515760577
+        },
+        {
+          "case": "rectangular_bool",
+          "baseline_ms": 2.82715,
+          "online_ms": 2.70805,
+          "speedup": 1.0439799855984935
+        }
+      ]
+    },
+    {
+      "report": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\results\\online_serial_t4_r2.json",
+      "threads": 4,
+      "baseline": {
+        "path": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\baseline.py",
+        "function": "sdpa",
+        "sha256": "0c92050bb727934624ac4b266de5fab3f4bf6a1e8dd33fb829a6dd9b3364b5a1"
+      },
+      "target": {
+        "path": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\online_numpy_experiment.py",
+        "function": "sdpa_128",
+        "sha256": "a785e54181c69299c28ec3736110ea6bb8d6fbb6968bb26d47688204ee970e19",
+        "original_path_at_run": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\online_numpy_experiment.py"
+      },
+      "cases": [
+        {
+          "case": "causal_64",
+          "baseline_ms": 0.34625,
+          "online_ms": 0.39070000000000005,
+          "speedup": 0.8862298438699768
+        },
+        {
+          "case": "causal_256",
+          "baseline_ms": 5.4286,
+          "online_ms": 3.7959,
+          "speedup": 1.430121973708475
+        },
+        {
+          "case": "causal_512",
+          "baseline_ms": 21.48565,
+          "online_ms": 12.51875,
+          "speedup": 1.716277583624563
+        },
+        {
+          "case": "causal_1024",
+          "baseline_ms": 70.47665,
+          "online_ms": 42.17265,
+          "speedup": 1.6711458729769177
+        },
+        {
+          "case": "unmasked_256",
+          "baseline_ms": 4.13995,
+          "online_ms": 3.5135500000000004,
+          "speedup": 1.1782812255411192
+        },
+        {
+          "case": "rectangular_bool",
+          "baseline_ms": 2.8285,
+          "online_ms": 2.5907,
+          "speedup": 1.0917898637433898
+        }
+      ]
+    },
+    {
+      "report": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\results\\online_serial_youhua_t1.json",
+      "threads": 1,
+      "baseline": {
+        "path": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\youhua.py",
+        "function": "sdpa",
+        "sha256": "3e9cc10fbc11dec6dc223828d176fed3eb6a4cae377f1b9fae7c6e1d6b6ae8c6"
+      },
+      "target": {
+        "path": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\online_numpy_experiment.py",
+        "function": "sdpa_128",
+        "sha256": "a785e54181c69299c28ec3736110ea6bb8d6fbb6968bb26d47688204ee970e19",
+        "original_path_at_run": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\online_numpy_experiment.py"
+      },
+      "cases": [
+        {
+          "case": "causal_64",
+          "baseline_ms": 0.3032,
+          "online_ms": 0.35785,
+          "speedup": 0.8472823808858461
+        },
+        {
+          "case": "causal_256",
+          "baseline_ms": 4.504899999999999,
+          "online_ms": 3.3413500000000003,
+          "speedup": 1.3482275128316397
+        },
+        {
+          "case": "causal_512",
+          "baseline_ms": 17.161749999999998,
+          "online_ms": 11.16425,
+          "speedup": 1.5372058131983788
+        },
+        {
+          "case": "causal_1024",
+          "baseline_ms": 69.4005,
+          "online_ms": 38.6631,
+          "speedup": 1.7950060910790908
+        },
+        {
+          "case": "unmasked_256",
+          "baseline_ms": 4.0313,
+          "online_ms": 3.3095999999999997,
+          "speedup": 1.218062605752961
+        },
+        {
+          "case": "rectangular_bool",
+          "baseline_ms": 2.519,
+          "online_ms": 2.571,
+          "speedup": 0.9797744068455854
+        }
+      ]
+    },
+    {
+      "report": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\results\\online_serial_dense_t1.json",
+      "threads": 1,
+      "baseline": {
+        "path": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\dense_numpy_control.py",
+        "function": "sdpa_late_normalize",
+        "sha256": "868393b53b01159b7b56bd91c1a23f01600804ad9a4b7f5fe0f48ce2ced2e21e",
+        "original_path_at_run": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\dense_numpy_control.py"
+      },
+      "target": {
+        "path": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\online_numpy_experiment.py",
+        "function": "sdpa_128",
+        "sha256": "a785e54181c69299c28ec3736110ea6bb8d6fbb6968bb26d47688204ee970e19",
+        "original_path_at_run": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\online_numpy_experiment.py"
+      },
+      "cases": [
+        {
+          "case": "causal_64",
+          "baseline_ms": 0.31310000000000004,
+          "online_ms": 0.4082,
+          "speedup": 0.7670259676629104
+        },
+        {
+          "case": "causal_256",
+          "baseline_ms": 3.31995,
+          "online_ms": 3.29245,
+          "speedup": 1.008352442709836
+        },
+        {
+          "case": "causal_512",
+          "baseline_ms": 12.8574,
+          "online_ms": 10.806049999999999,
+          "speedup": 1.1898334729156352
+        },
+        {
+          "case": "causal_1024",
+          "baseline_ms": 52.325050000000005,
+          "online_ms": 38.1155,
+          "speedup": 1.3728024032217867
+        },
+        {
+          "case": "unmasked_256",
+          "baseline_ms": 3.05125,
+          "online_ms": 3.3344,
+          "speedup": 0.9150821737044146
+        },
+        {
+          "case": "rectangular_bool",
+          "baseline_ms": 1.9263,
+          "online_ms": 2.5115499999999997,
+          "speedup": 0.7669765682546635
+        }
+      ]
+    },
+    {
+      "report": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\results\\online_serial_dense_t4.json",
+      "threads": 4,
+      "baseline": {
+        "path": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\dense_numpy_control.py",
+        "function": "sdpa_late_normalize",
+        "sha256": "868393b53b01159b7b56bd91c1a23f01600804ad9a4b7f5fe0f48ce2ced2e21e",
+        "original_path_at_run": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\dense_numpy_control.py"
+      },
+      "target": {
+        "path": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\online_numpy_experiment.py",
+        "function": "sdpa_128",
+        "sha256": "a785e54181c69299c28ec3736110ea6bb8d6fbb6968bb26d47688204ee970e19",
+        "original_path_at_run": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\online_numpy_experiment.py"
+      },
+      "cases": [
+        {
+          "case": "causal_64",
+          "baseline_ms": 0.28305,
+          "online_ms": 0.3741,
+          "speedup": 0.756615878107458
+        },
+        {
+          "case": "causal_256",
+          "baseline_ms": 2.8499499999999998,
+          "online_ms": 3.6174999999999997,
+          "speedup": 0.7878230822391155
+        },
+        {
+          "case": "causal_512",
+          "baseline_ms": 9.8509,
+          "online_ms": 11.79105,
+          "speedup": 0.8354557058107632
+        },
+        {
+          "case": "causal_1024",
+          "baseline_ms": 44.29915,
+          "online_ms": 42.46755,
+          "speedup": 1.0431294011545285
+        },
+        {
+          "case": "unmasked_256",
+          "baseline_ms": 2.5739,
+          "online_ms": 3.7154499999999997,
+          "speedup": 0.6927559245851782
+        },
+        {
+          "case": "rectangular_bool",
+          "baseline_ms": 1.8509,
+          "online_ms": 2.70435,
+          "speedup": 0.6844158485403147
+        }
+      ]
+    }
+  ],
+  "extra_correctness": {
+    "checks": 48,
+    "passed": true,
+    "report": "F:\\超算\\26ASC选拔\\26ASC选拔\\ncuscc-asc26-sdpa\\experiments\\online_softmax\\results\\online_multiblock_correctness.json",
+    "details": "非连续的 [1,2,137,32] Q、[1,2,521,32] K、[1,2,521,17] V；seed=20261205；bool 情形屏蔽前 256 个键及第一查询行；4 个分块入口×6 种掩码×2 种因果设置。"
+  },
+  "archive_note": "实验文件已移至 experiments/online_softmax；原始评测 JSON 保持不变，其中路径为运行当时的位置。本汇总中的路径已更新。试跑与被排除的重叠计时记录已清理。"
+}

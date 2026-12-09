@@ -1,0 +1,17 @@
+# Python bytecode caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Personal notes & local report drafts (submit final PDF separately)
+knowledge.md
+ych-answar.md
+test.py
+SDPA_算子优化实验报告_初稿.md
+SDPA_报告自写框架.md
+report_figures/
