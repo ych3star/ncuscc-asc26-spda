@@ -15,3 +15,14 @@ test.py
 SDPA_算子优化实验报告_初稿.md
 SDPA_报告自写框架.md
 report_figures/
+
+# 只保留 ncuscc-asc26-sdpa 核心文件与根目录 README.md
+NCUSCC_ASC选拔测试.pdf
+NCUSCC_ASC选拔测试_中文版.pdf
+README_中文版.md
+README_基线中文版.md
+experiments/
+ncuscc-asc26-sdpa/youhua1.py
+ncuscc-asc26-sdpa/youhua3.py
+ncuscc-asc26-sdpa/youhua4.py
+ncuscc-asc26-sdpa/demo.py
